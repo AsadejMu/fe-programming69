@@ -44,6 +44,8 @@ const getGrade = (score) => {
     return "B";
   } else if (score >= 60) {
     return "C";
+  } else if (score >= 50) {
+    return "D";
   } else {
     return "F";
   }
@@ -52,6 +54,7 @@ const getGrade = (score) => {
 console.log(getGrade(85)); // Output: A
 console.log(getGrade(75)); // Output: B
 console.log(getGrade(65)); // Output: C
+console.log(getGrade(55)); // Output: D
 console.log(getGrade()); // Output: F
 </script>
 
