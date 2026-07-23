@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<style> .over { color: crimson; } </style>
+</head>
+<body>
+<input id="txt" placeholder="พิมพ์ข้อความ..." />
+<h2 id="preview">(ตัวอย่างข้อความ)</h2>
+
+<script>
+const txt = document.getElementById("txt");
+const preview = document.getElementById("preview");
+
+txt.addEventListener("input", (e) => {
+  const value = e.target.value;
+  preview.textContent = value || "(ตัวอย่างข้อความ)";
+  preview.classList.toggle("over", value.length > 20);
+});
+
+txt.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    txt.value = "";
+    preview.textContent = "(ตัวอย่างข้อความ)";
+    preview.classList.remove("over");
+  }
+});
+</script>
+</body>
+</html>
