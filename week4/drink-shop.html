@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>การบ้านครั้งที่ 3 · เว็บสั่งเครื่องดื่มหน้าร้าน (Starter)</title>
+<style>
+  /* ==========================================================
+     ส่วน CSS นี้เตรียมไว้ให้แล้ว ไม่ต้องแก้ก็ได้ (จะปรับแต่งเพิ่มก็ได้)
+     โฟกัสที่การเขียน JavaScript ในส่วน <script> ด้านล่างสุด
+     ========================================================== */
+  :root{
+    --bg:#f4f1ea; --card:#ffffff; --ink:#2b2b2b; --muted:#7a7a7a;
+    --brand:#7b4b27; --brand-soft:#efe4d8; --accent:#2f7359; --danger:#c0392b;
+    --line:#e6ded3;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;font-family:'Segoe UI','Sarabun',sans-serif;background:var(--bg);
+    color:var(--ink);line-height:1.7;transition:background .3s,color .3s;
+  }
+  /* คลาสสำหรับโบนัส dark mode (JS จะ toggle คลาสนี้ที่ body) */
+  body.dark{--bg:#1e1b18;--card:#2a2622;--ink:#efe9e2;--muted:#a99f92;--brand-soft:#3a332c;--line:#3d3730}
+  header{
+    background:var(--brand);color:#fff;padding:18px 22px;display:flex;
+    align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  }
+  header h1{margin:0;font-size:22px}
+  .wrap{max-width:880px;margin:0 auto;padding:22px 16px 60px;
+    display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:720px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:18px 20px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  .card h2{margin:0 0 12px;font-size:18px;color:var(--brand);border-bottom:2px solid var(--brand-soft);padding-bottom:6px}
+  body.dark .card h2{color:#e0b088}
+
+  /* เมนู: JS จะ createElement ปุ่มมาต่อท้าย #menu (ปุ่มควรมี class="menu-item") */
+  #menu{display:flex;flex-direction:column;gap:10px}
+  .menu-item{
+    display:flex;justify-content:space-between;align-items:center;
+    background:var(--brand-soft);border:1px solid var(--line);color:var(--ink);
+    border-radius:10px;padding:12px 16px;font-size:16px;cursor:pointer;
+    font-family:inherit;transition:transform .1s,background .15s;text-align:left;
+  }
+  .menu-item:hover{transform:translateY(-2px)}
+  .menu-item .price{font-weight:700;color:var(--accent)}
+
+  /* รายการออเดอร์: JS จะสร้าง <li> ใส่ใน #order-list (แต่ละตัวควรมีปุ่ม class="del") */
+  #order-list{list-style:none;margin:0;padding:0}
+  #order-list li{display:flex;justify-content:space-between;align-items:center;
+    padding:8px 4px;border-bottom:1px dashed var(--line)}
+  #order-list li .del{background:none;border:none;color:var(--danger);
+    font-size:18px;cursor:pointer;line-height:1}
+  .empty{color:var(--muted);font-style:italic}
+
+  .summary{margin-top:14px;padding-top:12px;border-top:2px solid var(--brand-soft);
+    display:flex;justify-content:space-between;font-size:17px;font-weight:700}
+  .summary .total{color:var(--accent)}
+
+  form{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  input[type="text"]{flex:1;min-width:140px;padding:10px 12px;border:1px solid var(--line);
+    border-radius:10px;font-size:15px;font-family:inherit;background:var(--card);color:var(--ink)}
+  button.action{background:var(--accent);color:#fff;border:none;border-radius:10px;
+    padding:10px 18px;font-size:15px;font-family:inherit;cursor:pointer}
+  #message{margin-top:12px;min-height:24px;font-weight:600}
+  .ok{color:var(--accent)} .err{color:var(--danger)}
+
+  /* ปุ่มเล็กบน header (โบนัส) */
+  .ghost{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);
+    border-radius:999px;padding:5px 14px;font-size:13px;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>☕ ร้านเครื่องดื่ม (สั่งออนไลน์)</h1>
+  <!-- โบนัส: ปุ่มสลับโหมดมืด (ลบเครื่องหมายคอมเมนต์รอบปุ่มนี้เมื่อทำโบนัส) -->
+  <button id="dark-toggle" class="ghost">🌙 โหมดมืด</button>
+</header>
+
+<div class="wrap">
+
+  <!-- ================= ฝั่งซ้าย: เมนู ================= -->
+  <section class="card">
+    <h2>เมนูเครื่องดื่ม</h2>
+
+    <!-- โบนัส: ช่องค้นหาเมนู (ลบคอมเมนต์รอบ input นี้เมื่อทำโบนัส) -->
+    <input type="text" id="search" placeholder="🔍 ค้นหาเมนู..." style="width:100%;margin-bottom:12px">
+
+    <!-- JavaScript จะสร้างปุ่มเมนูมาใส่ในกล่องนี้ (อย่าพิมพ์เมนูตายตัวเอง) -->
+    <div id="menu"></div>
+  </section>
+
+  <!-- ================= ฝั่งขวา: ออเดอร์ + ยืนยัน ================= -->
+  <section class="card">
+    <h2>รายการที่สั่ง</h2>
+
+    <!-- JavaScript จะสร้าง <li> รายการที่สั่งมาใส่ใน <ul> นี้ -->
+    <ul id="order-list">
+      <li class="empty" id="empty-hint">ยังไม่ได้สั่งเครื่องดื่ม</li>
+    </ul>
+
+    <div class="summary">
+      <span>จำนวน: <span id="count">0</span> แก้ว</span>
+      <span class="total">รวม <span id="total">0</span> บาท</span>
+    </div>
+
+    <!-- โบนัส: ปุ่มล้างออเดอร์ (ลบคอมเมนต์เมื่อทำโบนัส) -->
+    <button id="clear" class="ghost" style="margin-top:12px;color:var(--danger);border-color:var(--danger)">🗑 ล้างออเดอร์</button>
+
+    <form id="order-form">
+      <input type="text" id="customer" placeholder="ชื่อลูกค้า">
+      <button type="submit" class="action">ยืนยันออเดอร์</button>
+    </form>
+    <div id="message"></div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   การบ้านครั้งที่ 3 · เว็บสั่งเครื่องดื่ม
+   เขียน JavaScript เฉพาะในไฟล์นี้ (HTML/CSS เตรียมให้แล้ว)
+
+   กติกา: ผูก event ด้วย addEventListener เท่านั้น (ห้าม onclick ใน HTML)
+          ข้อความจากผู้ใช้ต้องแสดงด้วย textContent (กัน XSS)
+          ใช้ const / let เท่านั้น + คอมเมนต์กำกับว่าโค้ดตอบข้อไหน
+   ============================================================ */
+
+// ---- ข้อมูลตั้งต้น (ห้ามแก้ array นี้) ----
+const drinks = [
+  { name: "อเมริกาโน่เย็น", price: 45 },
+  { name: "ลาเต้ร้อน",     price: 50 },
+  { name: "ชาไทย",        price: 40 },
+  { name: "โกโก้ปั่น",     price: 55 },
+  { name: "น้ำผึ้งมะนาว",  price: 35 }
+];
+
+// เก็บรายการที่ลูกค้าสั่งไว้ที่นี่ (state) แล้วให้ render() วาดตาม array นี้
+let order = [];   // ตัวอย่างสมาชิก: { name: "ชาไทย", price: 40 }
+
+
+/* ============================================================
+   ✅ CHECKLIST ทำทีละสเต็ป — ทำข้อบนให้ผ่านก่อนค่อยไปข้อถัดไป
+   เปิด Console (F12) ไว้ตลอด และ Save เพื่อดูผลทันทีด้วย Live Server
+   ============================================================ */
+
+//Step 0
+const menu = document.getElementById("menu");
+const orderList = document.getElementById("order-list");
+const countEl = document.getElementById("count");
+const totalEl = document.getElementById("total");
+const form = document.getElementById("order-form");
+const customer = document.getElementById("customer");
+const message = document.getElementById("message");
+
+//Step 1: สร้างปุ่มเมนูจาก array drinks (ข้อ 1)
+drinks.forEach((d) => {
+  const button = document.createElement("button");
+  
+  button.className = "menu-item";
+  
+  button.innerHTML = `<span>${d.name}</span><span class="price">${d.price} ฿</span>`;
+  
+  button.dataset.name = d.name;
+  button.dataset.price = d.price;
+  
+  menu.appendChild(button);
+});
+
+
+//Step 2: render() วาดรายการออเดอร์ + จำนวน + ยอดรวม (ข้อ 1)
+function render() {
+  // TODO STEP 2
+  
+  // 1. ล้างรายการเก่าบนหน้าจอออกให้หมดก่อน (รีเซ็ต)
+
+  orderList.innerHTML = "";
+
+
+
+  // 2. เช็คว่ามีของในตะกร้าไหม (เช็คจากความยาวของ array)
+
+  if (order.length === 0) {
+
+    // ถ้าไม่มีของเลย ให้แสดงข้อความนี้
+
+    orderList.innerHTML = `<li class="empty" id="empty-hint">ยังไม่ได้สั่งเครื่องดื่ม</li>`;
+
+    countEl.textContent = 0;
+
+    totalEl.textContent = 0;
+
+    return; // สั่ง return เพื่อหยุดการทำงานของฟังก์ชันแค่นี้
+
+  }
+
+
+
+  // 3. ถ้ามีของในตะกร้า เราจะมาคำนวณยอดรวมและสร้าง <li> กัน
+
+  let totalPrice = 0;
+
+
+
+  order.forEach((item, i) => {
+
+    // เอาราคาแก้วนี้ ไปบวกสะสมใน totalPrice
+
+    totalPrice += item.price;
+
+
+
+    // สร้างแท็ก <li>
+
+    const li = document.createElement("li");
+
+    // ใส่ชื่อ ราคา และปุ่มลบ (แอบเก็บ index ไว้ที่ปุ่มลบด้วย จะได้รู้ว่าลบแก้วไหน)
+
+    li.innerHTML = `
+
+      <span>${item.name}</span>
+
+      <button class="del" data-index="${i}">✕</button>
+
+    `;
+    // เอา li ไปต่อท้ายใน orderList
+
+    orderList.appendChild(li);
+
+  });
+
+  // 4. แสดงผล "จำนวนแก้ว" และ "ยอดรวม" บนหน้าจอ
+
+  countEl.textContent = order.length;
+
+  totalEl.textContent = totalPrice;
+
+}
+
+
+// STEP 3 : คลิกเมนูเพื่อสั่ง — ใช้ delegation (ข้อ 2) ---
+/* ---- STEP 3 : คลิกเมนูเพื่อสั่ง — ใช้ delegation (ข้อ 2) --- */
+menu.addEventListener("click", function (event) {
+  // 1. เช็กว่าสิ่งที่คลิก อยู่ภายในปุ่ม class "menu-item" หรือไม่
+  const menuItem = event.target.closest(".menu-item");
+
+  // ถ้าคลิกโดนพื้นที่ว่างๆ (ไม่ใช่ปุ่มเมนู) ให้ข้ามไป ไม่ทำอะไร
+  if (!menuItem) return;
+
+  // 2. ดึงข้อมูลชื่อและราคาจาก dataset ของปุ่มนั้น
+  const name = menuItem.dataset.name;
+  const price = Number(menuItem.dataset.price);
+
+  // 3. เพิ่มรายการที่สั่งเข้าไปใน array order
+  order.push({
+    name: name,
+    price: price
+  });
+
+  // 4. สั่ง render() เพื่ออัปเดตหน้าจอรายการสั่งซื้อทางฝั่งขวา
+  console.log(`สั่ง: ${name} ราคา ${price} บาท`);
+  render();
+});
+// TODO STEP 3
+
+
+
+//Step 4: คลิกปุ่มลบในรายการออเดอร์ (ข้อ 3) — ใช้ delegation
+orderList.addEventListener("click", function (event) {
+  // 1. ตรวจสอบว่าสิ่งที่ถูกคลิก มี class "del" หรือไม่ (คือปุ่ม ✕ จริงไหม)
+  if (event.target.classList.contains("del")) {
+
+    // 2. อ่านลำดับตำแหน่ง (index) จาก dataset ของปุ่มลบนั้น
+    const index = Number(event.target.dataset.index);
+
+    // 3. ลบข้อมูลตำแหน่งนั้นออกจาก array order (ลบ 1 รายการ)
+    order.splice(index, 1);
+
+    // 4. สั่ง render() เพื่อวาดหน้าจอฝั่งขวาใหม่ตามข้อมูลล่าสุด
+    render();
+  }
+
+  
+});
+// TODO STEP 4
+
+
+//Step 5: ส่งฟอร์มยืนยันออเดอร์ (ข้อ 4)
+form.addEventListener("submit", function (event) {
+  // 1. ป้องกันไม่ให้หน้าเว็บรีเฟรชเมื่อส่งฟอร์ม
+  event.preventDefault();
+
+  // 2. อ่านชื่อลูกค้า พร้อมตัดช่องว่างหน้า-หลังออก
+  const name = customer.value.trim();
+
+  // 3. ตรวจสอบเงื่อนไข: ชื่อว่าง หรือ ไม่ได้สั่งเครื่องดื่ม
+  if (name === "" || order.length === 0) {
+    message.className = "err"; // เปลี่ยนคลาสเป็นสีแดง
+    message.textContent = "กรุณากรอกชื่อและเลือกสั่งเครื่องดื่มอย่างน้อย 1 แก้ว";
+  } else {
+    // 4. ข้อมูลถูกต้องครบถ้วน
+    message.className = "ok"; // เปลี่ยนคลาสเป็นสีเขียว
+    
+    // ป้องกัน XSS โดยการใช้ textContent ในการแสดงผล
+    message.textContent = `ออเดอร์ของคุณ ${name} ทั้งหมด ${order.length} แก้ว รวม ${totalEl.textContent} บาท`;
+  }
+});
+// TODO STEP 5
+
+
+
+// เรียกครั้งแรกให้หน้าจอตรงกับ state เริ่มต้น
+render();
+
+
+/* ============================================================
+   🎁 โบนัส (ไม่บังคับ) — ทำเมื่อข้อ 1–5 เสร็จแล้ว
+   ก่อนทำ ให้ไปลบเครื่องหมายคอมเมนต์ของ element ที่เตรียมไว้ใน HTML
+   (ปุ่มโหมดมืด #dark-toggle, ช่องค้นหา #search, ปุ่มล้าง #clear)
+   ------------------------------------------------------------
+   [ ] B1 ค้นหาเมนูแบบพิมพ์สด: event "input" ที่ #search →
+          ซ่อน/แสดงปุ่มเมนูที่ชื่อไม่ตรง (element.style.display)
+   [ ] B2 โหมดมืด: event "click" ที่ #dark-toggle →
+          document.body.classList.toggle("dark")
+   [ ] B3 ล้างออเดอร์: event "click" ที่ #clear → order = []; render()
+   [ ] B4 กด Enter ในช่องชื่อแล้วต้องไม่รีเฟรชหน้า (จัดการที่ event submit ก็ครอบคลุมแล้ว)
+   [ ] B5 hover เมนูเปลี่ยนสีด้วย event "mouseover" / "mouseout"
+============================================================ */
+// TODO BONUS
+
+/* ---- BONUS B1 : ค้นหาเมนูแบบพิมพ์สด ----------------------- */
+const searchInput = document.getElementById("search");
+
+searchInput.addEventListener("input", function (event) {
+  // 1. อ่านคำค้นหาและแปลงเป็นตัวพิมพ์เล็ก
+  const keyword = event.target.value.trim().toLowerCase();
+
+  // 2. ดึงปุ่มเมนูทั้งหมดใน #menu
+  const menuItems = menu.querySelectorAll(".menu-item");
+
+  // 3. วนลูปเช็กชื่อปุ่มเมนูทีละอัน
+  menuItems.forEach((btn) => {
+    const name = btn.dataset.name.toLowerCase();
+
+    // ถ้าชื่อเมนูมีคำค้นหาอยู่ ให้แสดงปุ่ม / ถ้าไม่มี ให้ซ่อน
+    if (name.includes(keyword)) {
+      btn.style.display = ""; // คืนค่าการแสดงผลตามปกติ
+    } else {
+      btn.style.display = "none"; // ซ่อนปุ่ม
+    }
+  });
+});
+
+const delall = document.getElementById("clear");
+delall.addEventListener("click", () => {
+  order = [];
+  render();
+});
+
+const btn = document.getElementById("dark-toggle");
+btn.addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  const isDark = document.body.classList.contains("dark");
+  btn.textContent = isDark ? "โหมดสว่าง" : "🌙 โหมดมืด";
+});
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault();
+});
+
+menu.addEventListener("mouseover", function (event) {
+  const menuItem = event.target.closest(".menu-item");
+  if (menuItem) {
+    menuItem.style.background = "#d3a372";
+  }
+});
+
+menu.addEventListener("mouseout", function (event) {
+  const menuItem = event.target.closest(".menu-item");
+  if (menuItem) {
+    menuItem.style.background = "";
+  }
+});
+
+</script>
+</body>
+</html>
